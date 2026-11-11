@@ -50,13 +50,16 @@ def main():
             pm, pb = psnr(clean, base), psnr(clean, out)
             sm, sb = ssim(clean, base), ssim(clean, out)
             ref = PAPER.get((name, round(d, 2)))
-            print(f"{name:<11}{d:>6.2f}{pm:>9.3f}{pb:>9.3f}{pb-pm:>+8.3f}"
+            gain_vs_mdamf = round(pb - pm, 4)
+            gain_vs_paper = round(pb - ref, 4) if ref is not None else ""
+            print(f"{name:<11}{d:>6.2f}{pm:>9.3f}{pb:>9.3f}{gain_vs_mdamf:>+8.3f}"
                   f"{sm:>9.4f}{sb:>9.4f}{(f'{ref:.2f}' if ref else '-'):>8}{dt:>7.1f}")
             rows.append(dict(image=name, density=round(d, 2),
                              mdamf_psnr=round(pm, 4), brwm_psnr=round(pb, 4),
-                             gain=round(pb - pm, 4),
+                             gain_vs_mdamf=gain_vs_mdamf,
+                             paper_psnr=ref if ref is not None else "",
+                             gain_vs_paper=gain_vs_paper,
                              mdamf_ssim=round(sm, 5), brwm_ssim=round(sb, 5),
-                             paper_psnr=ref if ref else "",
                              brwm_seconds=round(dt, 2)))
 
     with open("results/brwm_vs_mdamf.csv", "w", newline="", encoding="utf-8") as f:
@@ -64,11 +67,11 @@ def main():
         w.writeheader()
         w.writerows(rows)
 
-    gains = [r["gain"] for r in rows]
-    print(f"\nRata-rata gain = {np.mean(gains):+.3f} dB | "
+    gains = [r["gain_vs_mdamf"] for r in rows]
+    print(f"\nRata-rata gain vs MDAMF = {np.mean(gains):+.3f} dB | "
           f"min {np.min(gains):+.3f} | max {np.max(gains):+.3f}")
     print(f"Margin di 80-95% = "
-          f"{np.mean([r['gain'] for r in rows if r['density'] >= 0.8]):+.3f} dB")
+          f"{np.mean([r['gain_vs_mdamf'] for r in rows if r['density'] >= 0.8]):+.3f} dB")
     print(f"Total waktu {time.time()-t_start:.0f}s -> results/brwm_vs_mdamf.csv")
 
 
