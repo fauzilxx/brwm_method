@@ -1,5 +1,11 @@
 # Catatan Reproduksi MDAMF — status dan temuan
 
+> Catatan historis v1 (9 November 2026). Angka dan perintah di bawah mencatat
+> eksperimen lama. Panduan kode terbaru ada di `PETA_FILE.md`; evaluasi BRWM v2
+> disimpan di `results/brwm_v2/`, reproduksi baseline baru di
+> `results/reproduction_v2/`. Baseline dipercepat dengan mempertahankan aturan
+> lama; BRWM kini memakai dua inisialisasi arah dan refinement in-place.
+
 Tanggal: 9 November 2026
 Paper acuan: Aslam et al., *A modified form of different applied median filter for removal
 of salt & pepper noise*, Multimedia Tools and Applications 82:7479–7490 (2023).

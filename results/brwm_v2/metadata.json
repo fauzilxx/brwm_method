@@ -1,0 +1,91 @@
+{
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "argv": [
+    "evaluate.py",
+    "--ablations"
+  ],
+  "dependencies": {
+    "numpy": "2.5.5",
+    "Pillow": "12.3.0",
+    "scipy": "1.18.1",
+    "numba": "0.68.1",
+    "llvmlite": "0.50.0"
+  },
+  "arguments": {
+    "densities": [
+      0.1,
+      0.3,
+      0.5,
+      0.7,
+      0.8,
+      0.9,
+      0.95
+    ],
+    "seeds": [
+      100,
+      101,
+      102,
+      103,
+      104
+    ],
+    "seed": null,
+    "images": [
+      "Lena",
+      "Cameraman",
+      "Peppers",
+      "Baboon"
+    ],
+    "image_dir": null,
+    "output_dir": "C:\\Users\\LENOVO\\mdamf_research\\results\\brwm_v2",
+    "ablations": true
+  },
+  "brwm_config": {
+    "tau": 0.5,
+    "sigma": 1.5,
+    "delta": 2,
+    "max_window": 7,
+    "max_iter": 3,
+    "weight_power": 1.0
+  },
+  "source_sha256": {
+    "benchmark.py": "a0324a934f30c695100dfea0bfaf06a0e8d566aab4cf92dfe4b8c6d856b1910f",
+    "brwm_core.py": "4bb958b1d873b232f2b8aa59e3af3c8c6fb5fd99e2349a9899aff2458d597ed5",
+    "evaluate.py": "6e9c1b6c946995a672c17d8c47c5b57d29cd719ad9eb62c0a7e8a6c6ff38bc8b",
+    "experiment_utils.py": "c240207d76907cc866c10bbed34a5073347bf0abedd7d7aba8415437db6ee3ff",
+    "filter_kernels.py": "a9926272936f91d3f4802b936552b1fb3b3cc758074bd4c68208d43304005eea",
+    "generate_visuals.py": "d5194373f7babf1feb811597e7db28fc3a9c6353d5384e274a9f345c67db72cc",
+    "image_utils.py": "1ef559daef0c333a4a2f69c3caa03756880d82204d518d2d17499056e8e7a615",
+    "mdamf_core.py": "ad81bb54d385c16a2ab916aa571110575f98a103742cb5f815f588adfec5b3dd",
+    "run_all.py": "a9b020bd38293f3e1304ded05071697bb1701664bbd12fb79edff20b91fb35a9",
+    "test_filters.py": "93ade6685357bc160edc5c8fd5eb87238395e0a2d54119239a8c72adab53a1d1",
+    "tune.py": "a0f2e18321d60d0e77b1880fc24b47915adddfb5f5088f79d3ed24ad6da20d28"
+  },
+  "image_array_sha256": {
+    "Lena": "32996064ffee934eb48f20b83679567a5492e6a804d0835e964efd302328dc2b",
+    "Cameraman": "fdb7a9ae0d909363299532567f728237714cf10b9e3441ee530aa8f802923cfe",
+    "Peppers": "a09849f1d7df7593adddb2ac954e4123572bdc980f306e13f5ede209d4215bd6",
+    "Baboon": "eea16b3cec8a2d7a3e7df16b67323b938687dda708a31c16e25c4845f791aa78"
+  },
+  "image_shapes": {
+    "Lena": [
+      512,
+      512
+    ],
+    "Cameraman": [
+      512,
+      512
+    ],
+    "Peppers": [
+      512,
+      512
+    ],
+    "Baboon": [
+      512,
+      512
+    ]
+  },
+  "timing": "perf_counter; JIT warmed before measurements; both methods compiled",
+  "protocol": "paired identical noisy inputs; seed 0 reserved for historical tuning; new noise seeds do not constitute an independent image dataset"
+}

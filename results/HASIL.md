@@ -1,5 +1,8 @@
 # Hasil: BRWM vs MDAMF
 
+> Arsip BRWM v1. Angka di bawah bukan hasil BRWM v2. Evaluasi baru disimpan
+> terpisah di `results/brwm_v2/`.
+
 Dijalankan pada 4 gambar 512x512, seed noise = 0, parameter BRWM
 `tau=0.5, sigma=1.5, delta=2, max_iter=3`.
 
@@ -30,7 +33,8 @@ Margin di rentang 80–95% = **+3.785 dB**.
 ## Catatan penting
 
 1. BRWM **mengungguli angka paper** pada Cameraman 90% (24.33 vs 22.23)
-   dan menembus angka paper Lena 90% paling jauh di rentang 5.25 dB.
+   Pada Lena 90%, gain +5.25 dB adalah terhadap MDAMF-rekonstruksi;
+   BRWM 25.481 dB masih di bawah angka paper 26.03 dB sebesar 0.549 dB.
 2. Pada densitas rendah (10%) gain nol atau sedikit negatif (-0.057 dB pada
    Peppers). Ini harus dilaporkan apa adanya: metode ini menargetkan
    densitas tinggi, dan secara praktis tidak mengubah apa pun di densitas

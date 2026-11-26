@@ -1,152 +1,84 @@
-"""
-Jalankan reproduksi MDAMF + uji bias arah dan tulis hasil ke CSV.
-
-Output:
-  results/reproduction.csv   - PSNR/SSIM vs densitas vs arah scan
-  results/order_bias.csv     - ringkasan selisih forward vs backward
-  results/summary.md         - laporan teks siap tempel
-
-Pemakaian:
-    python run_all.py
-    python run_all.py --seeds 3 --densities 0.1 0.5 0.7 0.9
-"""
-
-from __future__ import annotations
-
+"""Reproduce MDAMF and measure paired forward/backward scan differences."""
 import argparse
-import csv
-import os
+from collections import defaultdict
+from pathlib import Path
 import time
 
 import numpy as np
-from PIL import Image
 
-from mdamf_core import add_salt_pepper, mdamf, psnr, ssim
+from experiment_utils import ROOT, IMAGES, PAPER_PSNR, load_images, write_csv, atomic_text
+from image_utils import add_salt_pepper, psnr, ssim
+from mdamf_core import mdamf
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-IMG_DIR = os.path.join(HERE, "images")
-OUT_DIR = os.path.join(HERE, "results")
-
-IMAGES = {
-    "Lena": "lena_gray_512.tif",
-    "Cameraman": "cameraman.tif",
-    "Peppers": "peppers.png",
-    "Baboon": "baboon.png",
-}
-
-# Tabel 1 paper (PSNR) untuk validasi
-PAPER_PSNR = {
-    ("Lena", 0.10): 43.11, ("Lena", 0.50): 33.26, ("Lena", 0.90): 26.03,
-    ("Cameraman", 0.10): 38.49, ("Cameraman", 0.50): 28.39, ("Cameraman", 0.90): 22.23,
-    ("Peppers", 0.10): 42.72, ("Peppers", 0.50): 32.89, ("Peppers", 0.90): 25.67,
-    ("Baboon", 0.10): 31.99, ("Baboon", 0.50): 23.88, ("Baboon", 0.90): 18.97,
-}
-
-ORDERS = {
-    "forward": ("row", "col"),
-    "backward": ("row_rev", "col_rev"),
-}
+ORDERS = {'forward': ('row', 'col'), 'backward': ('row_rev', 'col_rev')}
 
 
-def load_gray(path: str) -> np.ndarray:
-    im = Image.open(path)
-    if im.mode != "L":
-        im = im.convert("L")
-    return np.array(im, dtype=np.uint8)
+def paired_bias(rows):
+    pairs = defaultdict(dict)
+    for row in rows:
+        pairs[(row['image'], row['density'], row['seed'])][row['order']] = row['psnr']
+    groups = defaultdict(list)
+    for (image, density, seed), pair in pairs.items():
+        if 'forward' in pair and 'backward' in pair:
+            groups[(image, density)].append((pair['forward'], pair['backward']))
+    result = []
+    for (image, density), samples in sorted(groups.items()):
+        forward, backward = np.array(samples).T
+        differences = np.subtract(forward, backward, out=np.zeros_like(forward),
+                                  where=forward != backward)
+        result.append(dict(image=image, density=density, seeds=len(samples),
+                           psnr_forward=float(np.mean(forward)),
+                           psnr_backward=float(np.mean(backward)),
+                           abs_diff=float(np.mean(np.abs(differences))),
+                           paper_psnr=PAPER_PSNR.get((image, density), '')))
+    return result
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--densities", type=float, nargs="*",
-                    default=[0.10, 0.30, 0.50, 0.70, 0.80, 0.90])
-    ap.add_argument("--seeds", type=int, default=1,
-                    help="jumlah realisasi noise acak per densitas")
-    ap.add_argument("--orders", nargs="*", default=list(ORDERS))
-    args = ap.parse_args()
-
-    os.makedirs(OUT_DIR, exist_ok=True)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--densities', type=float, nargs='+', default=[.1, .3, .5, .7, .8, .9])
+    parser.add_argument('--seeds', type=int, default=1, help='number of seeds, starting at 0')
+    parser.add_argument('--orders', nargs='+', choices=list(ORDERS), default=list(ORDERS))
+    parser.add_argument('--output-dir', default=str(ROOT / 'results' / 'reproduction_v2'))
+    args = parser.parse_args()
+    if args.seeds <= 0 or any(not np.isfinite(d) or not 0 <= d <= 1 for d in args.densities):
+        parser.error('seeds must be positive and densities finite in [0, 1]')
+    try:
+        images = load_images(IMAGES)
+    except FileNotFoundError as error:
+        parser.error(str(error))
+    warm = np.full((8, 8), 100, np.uint8)
+    warm[::2] = 0
+    mdamf(warm)
     rows = []
-
-    for name, fname in IMAGES.items():
-        path = os.path.join(IMG_DIR, fname)
-        if not os.path.exists(path):
-            print(f"[skip] {fname} tidak ada")
-            continue
-        clean = load_gray(path)
-        for d in args.densities:
+    for name, clean in images.items():
+        for density in args.densities:
             for seed in range(args.seeds):
-                noisy = add_salt_pepper(clean, d, seed=seed)
-                for oname in args.orders:
-                    t0 = time.perf_counter()
-                    out = mdamf(noisy, order=ORDERS[oname])
-                    dt = time.perf_counter() - t0
-                    rows.append({
-                        "image": name,
-                        "density": round(d, 2),
-                        "seed": seed,
-                        "order": oname,
-                        "psnr": round(psnr(clean, out), 4),
-                        "ssim": round(ssim(clean, out), 5),
-                        "seconds": round(dt, 3),
-                        "paper_psnr": PAPER_PSNR.get((name, round(d, 2)), ""),
-                    })
-                    r = rows[-1]
-                    print(f"{name:<11}{d:>6.2f} s{seed} {oname:<9}"
-                          f"PSNR={r['psnr']:>8.3f} SSIM={r['ssim']:.4f} {dt:>6.2f}s")
-
-    # CSV detail
-    detail = os.path.join(OUT_DIR, "reproduction.csv")
-    with open(detail, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(rows)
-    print(f"\n[ditulis] {detail}")
-
-    # Ringkasan per gambar/densitas (rata-rata lintas seed)
-    import collections
-    agg = collections.defaultdict(list)
-    for r in rows:
-        agg[(r["image"], r["density"], r["order"])].append(r["psnr"])
-
-    bias_rows = []
-    for (img, d, _o) in sorted({(r["image"], r["density"], r["order"]) for r in rows}):
-        pass
-    pairs = sorted({(r["image"], r["density"]) for r in rows})
-    for img, d in pairs:
-        f = agg.get((img, d, "forward"))
-        b = agg.get((img, d, "backward"))
-        if f and b:
-            mf, mb = float(np.mean(f)), float(np.mean(b))
-            bias_rows.append({
-                "image": img, "density": d,
-                "psnr_forward": round(mf, 4),
-                "psnr_backward": round(mb, 4),
-                "abs_diff": round(abs(mf - mb), 4),
-                "paper_psnr": PAPER_PSNR.get((img, d), ""),
-            })
-
-    bias_csv = os.path.join(OUT_DIR, "order_bias.csv")
-    with open(bias_csv, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(bias_rows[0].keys()))
-        w.writeheader()
-        w.writerows(bias_rows)
-    print(f"[ditulis] {bias_csv}")
-
-    diffs = [r["abs_diff"] for r in bias_rows]
-    md = os.path.join(OUT_DIR, "summary.md")
-    with open(md, "w", encoding="utf-8") as f:
-        f.write("# Ringkasan Reproduksi MDAMF\n\n")
-        f.write("## Bias arah scan (forward vs backward)\n\n")
-        f.write("| Image | Density | PSNR fwd | PSNR bwd | \\|diff\\| | Paper |\n")
-        f.write("|---|---|---|---|---|---|\n")
-        for r in bias_rows:
-            f.write(f"| {r['image']} | {r['density']} | {r['psnr_forward']:.3f} | "
-                    f"{r['psnr_backward']:.3f} | {r['abs_diff']:.3f} | "
-                    f"{r['paper_psnr'] or '-'} |\n")
-        f.write(f"\nRata-rata |diff| = **{np.mean(diffs):.3f} dB**, "
-                f"maksimum = **{np.max(diffs):.3f} dB**\n")
-    print(f"[ditulis] {md}")
+                noisy = add_salt_pepper(clean, density, seed)
+                for order in args.orders:
+                    start = time.perf_counter()
+                    restored = mdamf(noisy, order=ORDERS[order])
+                    seconds = time.perf_counter() - start
+                    rows.append(dict(image=name, density=density, seed=seed, order=order,
+                                     psnr=psnr(clean, restored), ssim=ssim(clean, restored),
+                                     seconds=seconds, paper_psnr=PAPER_PSNR.get((name, density), '')))
+                    print(f'{name} {density:.2f} seed={seed} {order}: {rows[-1]["psnr"]:.3f}', flush=True)
+    bias = paired_bias(rows)
+    output = Path(args.output_dir)
+    write_csv(output / 'reproduction.csv', rows)
+    write_csv(output / 'order_bias.csv', bias,
+              ['image', 'density', 'seeds', 'psnr_forward', 'psnr_backward', 'abs_diff', 'paper_psnr'])
+    report = ['# Reproduksi MDAMF', '', 'Bias = mean(abs(PSNR_forward - PSNR_backward)) '
+              'dari pasangan seed yang sama.', '',
+              '| Gambar | Noise | PSNR forward | PSNR backward | Mean absolute difference |',
+              '|---|---:|---:|---:|---:|']
+    for r in bias:
+        report.append(f"| {r['image']} | {r['density']:.0%} | {r['psnr_forward']:.3f} | "
+                      f"{r['psnr_backward']:.3f} | {r['abs_diff']:.3f} |")
+    if not bias:
+        report += ['', 'Bias tidak dihitung: kedua arah harus dijalankan.']
+    atomic_text(output / 'summary.md', '\n'.join(report) + '\n')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
