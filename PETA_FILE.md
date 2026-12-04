@@ -55,7 +55,6 @@ python evaluate.py --ablations
 python evaluate.py --densities 0.8 0.9 0.95 --seeds 100 101 102 103 104
 python run_all.py --densities 0.1 0.5 0.9 --seeds 3
 python run_all.py --orders forward --densities 0.1
-python benchmark.py --repeats 5
 python tune.py
 ```
 
@@ -69,8 +68,6 @@ python tune.py
   pasangan seed, bukan selisih dua rata-rata. Satu arah tetap valid tanpa bias.
 - `tune.py`: eksperimen opsional pada citra sintetis (gradient, edges, texture),
   seed 0/1. Tidak mengubah default. Jangan memilih konfigurasi dari hasil test.
-- `benchmark.py`: waktu satu proses setelah warm-up JIT. Baseline MDAMF berupa loop Python. Opsional `--reference PATH` mengukur baseline Python historis
-  dan memverifikasi kesamaan piksel. Tidak memasukkan waktu I/O atau metrik.
 
 
 Gambar dicari relatif terhadap direktori projek sehingga pemanggilan dari
@@ -89,9 +86,7 @@ perhitungan terbaru, dirata-ratakan antar-seed. Default menghasilkan 20 baris:
 empat citra dan lima densitas. Metadata, parameter dan hash ada di
 `results/metadata.json`. Evaluasi hanya menghasilkan satu CSV perbandingan.
 
-JIT dipanaskan sebelum waktu diukur. Hasil runtime dalam evaluasi kualitas
-bersifat pendamping; gunakan `benchmark.py` tanpa proses eksperimen lain untuk
-perbandingan waktu. Pemanggilan pertama tetap memiliki biaya kompilasi.
+JIT dipanaskan sebelum evaluasi. Pemanggilan pertama memiliki biaya kompilasi.
 
 ## Batas validasi dan klaim
 
@@ -118,7 +113,6 @@ karena data, model noise, dan detail implementasi belum dipastikan identik.
 | `evaluate.py` | Evaluasi berpasangan dan ablasi |
 | `run_all.py` | Reproduksi baseline dan pengukuran bias arah |
 | `tune.py` | Pengembangan opsional pada citra sintetis |
-| `benchmark.py` | Benchmark runtime setelah warm-up |
 | `test_filters.py` | Regresi baseline, metrik, arah, validasi, integritas output |
 
 `mdamf_pass()` default sekarang sama persis dengan baseline. Pemanggil yang ingin

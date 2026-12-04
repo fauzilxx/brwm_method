@@ -61,8 +61,8 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
 ```
 
-Numba mengompilasi kernel saat pertama kali digunakan; kompilasi awal tidak
-termasuk waktu pada benchmark.
+Numba mengompilasi kernel saat pertama kali digunakan, sehingga pemanggilan
+pertama dapat memerlukan waktu lebih lama.
 
 ## Menjalankan
 
@@ -89,12 +89,10 @@ Perintah pendukung:
 
 ```powershell
 python run_all.py --densities 0.1 0.5 0.9 --seeds 3
-python benchmark.py --repeats 5
 python -m unittest -v test_filters
 ```
 
-Untuk mereproduksi benchmark terhadap kode MDAMF Python lama, sediakan salinan
-referensinya ke `benchmark.py --reference PATH`. `tune.py` hanya menjalankan
+`tune.py` hanya menjalankan
 pencarian pengembangan pada citra sintetis dan tidak mengubah parameter default.
 
 ## Struktur penting
@@ -105,7 +103,6 @@ pencarian pengembangan pada citra sintetis dan tidak mengubah parameter default.
 - `image_utils.py`: noise, validasi, PSNR, dan SSIM.
 - `evaluate.py`: evaluasi berpasangan dan ablasi.
 - `run_all.py`: reproduksi baseline dan bias arah scan.
-- `benchmark.py`: pengukuran waktu setelah pemanasan JIT.
 - `test_filters.py`: pemeriksaan regresi serta perilaku metode.
 - `results/brwm_vs_mdamf.csv`: tabel perbandingan MDAMF/BRWM.
 - `results/metadata.json`: konfigurasi dan bukti asal hasil perhitungan.
