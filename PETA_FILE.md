@@ -1,8 +1,8 @@
-# Panduan projek BRWM v2
+# Panduan projek BRWM — Bidirectional Adaptive Weighted Median
 
 Projek membandingkan BRWM dengan **rekonstruksi** MDAMF dari teks Aslam et al.
-(2023), bukan implementasi resmi penulis. Hasil v1 di `results/*.csv` dan
-`results/HASIL.md` dipertahankan sebagai arsip. Hasil v2 ada di `results/brwm_v2/`.
+(2023), bukan implementasi resmi penulis. Tabel hasil terbaru ada di
+`results/brwm_vs_mdamf.csv` dengan penamaan MDAMF/BRWM.
 
 ## Instalasi dan pengujian
 
@@ -39,13 +39,13 @@ sedangkan `requirements.txt` mendefinisikan rentang dependensi.
    tetap. Bobot = `max(0.05, r)^weight_power * exp(-distance^2/(2*sigma^2))`.
    Reliabilitas yang diperbarui adalah skor heuristik dukungan, bukan probabilitas
    terkalibrasi. Tetangga padding tidak dihitung sebagai bukti baru.
-5. Kernel sekuensial dikompilasi dengan Numba untuk **kedua metode**. Tidak ada
+5. BRWM memakai kernel Numba; baseline MDAMF memakai loop Python. Tidak ada
    paralelisasi piksel yang mengubah ketergantungan scan. SSIM memakai konvolusi
    Gaussian terpisah SciPy, ekuivalen dengan metrik lama hingga galat float.
 
 Parameter tetap: `tau=0.5, sigma=1.5, delta=2, max_window=7, max_iter=3,
 weight_power=1`. `max_iter` menghitung sweep, bukan pasangan dua sweep. Berhenti
-lebih awal hanya jika tidak ada perubahan. Default v2 tidak dipilih berdasarkan
+lebih awal hanya jika tidak ada perubahan. Default BRWM tidak dipilih berdasarkan
 skor evaluasi baru. Tidak ada jaminan BRWM menang pada semua gambar/noise.
 
 ## Eksperimen yang dapat direproduksi
@@ -55,12 +55,11 @@ python evaluate.py --ablations
 python evaluate.py --densities 0.8 0.9 0.95 --seeds 100 101 102 103 104
 python run_all.py --densities 0.1 0.5 0.9 --seeds 3
 python run_all.py --orders forward --densities 0.1
-python generate_visuals.py
 python benchmark.py --repeats 5
 python tune.py
 ```
 
-- `evaluate.py`: default 4 gambar, 7 densitas, 5 seed (100–104), parameter tetap.
+- `evaluate.py`: default 4 gambar, 5 densitas, 5 seed (100–104), parameter tetap.
   `--seed` tetap tersedia untuk satu seed. `--seeds` menerima **daftar ID seed**.
   Semua metode menerima citra noisy yang identik. `--ablations` menambahkan
   adaptive forward, fusion dua arah, refinement tanpa fusion, dan BRWM tanpa
@@ -70,11 +69,9 @@ python tune.py
   pasangan seed, bukan selisih dua rata-rata. Satu arah tetap valid tanpa bias.
 - `tune.py`: eksperimen opsional pada citra sintetis (gradient, edges, texture),
   seed 0/1. Tidak mengubah default. Jangan memilih konfigurasi dari hasil test.
-- `benchmark.py`: waktu satu proses setelah warm-up JIT, kedua metode sama-sama
-  terkompilasi. Opsional `--reference PATH` mengukur baseline Python historis
+- `benchmark.py`: waktu satu proses setelah warm-up JIT. Baseline MDAMF berupa loop Python. Opsional `--reference PATH` mengukur baseline Python historis
   dan memverifikasi kesamaan piksel. Tidak memasukkan waktu I/O atau metrik.
-- `generate_visuals.py`: seed 100; menyimpan citra individual dan panel
-  perbandingan dengan reliability map akhir dari pemanggilan BRWM yang sama.
+
 
 Gambar dicari relatif terhadap direktori projek sehingga pemanggilan dari
 direktori kerja lain didukung. Evaluasi dan reproduksi menolak input hilang atau
@@ -84,11 +81,13 @@ file dan atomic replace; ini bukan transaksi atomik untuk seluruh folder.
 
 ## Artefak evaluasi
 
-`results/brwm_v2/details.csv` menyimpan skor, waktu, seed, metode, dan versi.
-`summary.csv` berisi mean/SD antar-seed, gain PSNR/SSIM, jumlah menang dan kalah.
-`report.md` menyajikan ringkasan; `metadata.json` mencatat parameter, versi paket,
-SHA256 sumber serta array gambar. Catatan runtime terpisah ada di `runtime.md`
-dan `runtime.csv`. Hasil reproduksi MDAMF baru ada di `results/reproduction_v2/`.
+`results/brwm_vs_mdamf.csv` memakai delapan kolom:
+image, density, mdamf_psnr, brwm_psnr, gain_vs_mdamf,
+mdamf_ssim, brwm_ssim, ssim_gain. Kolom terakhir adalah
+`brwm_ssim - mdamf_ssim`, menggantikan waktu proses. Angka berasal dari hasil
+perhitungan terbaru, dirata-ratakan antar-seed. Default menghasilkan 20 baris:
+empat citra dan lima densitas. Metadata, parameter dan hash ada di
+`results/metadata.json`. Evaluasi hanya menghasilkan satu CSV perbandingan.
 
 JIT dipanaskan sebelum waktu diukur. Hasil runtime dalam evaluasi kualitas
 bersifat pendamping; gunakan `benchmark.py` tanpa proses eksperimen lain untuk
@@ -96,7 +95,7 @@ perbandingan waktu. Pemanggilan pertama tetap memiliki biaya kompilasi.
 
 ## Batas validasi dan klaim
 
-Empat gambar standar ini sudah digunakan dalam pengembangan v1. Seed baru
+Empat gambar standar ini sudah digunakan dalam pengembangan sebelumnya. Seed baru
 menguji realisasi noise baru, **bukan** dataset gambar yang independen. Klaim
 generalisasi membutuhkan gambar tambahan yang tidak dipakai untuk pengembangan.
 Rata-rata gain seluruh kasus adalah statistik deskriptif; SD antar-seed tidak
@@ -120,7 +119,6 @@ karena data, model noise, dan detail implementasi belum dipastikan identik.
 | `run_all.py` | Reproduksi baseline dan pengukuran bias arah |
 | `tune.py` | Pengembangan opsional pada citra sintetis |
 | `benchmark.py` | Benchmark runtime setelah warm-up |
-| `generate_visuals.py` | Panel perbandingan dan peta reliabilitas |
 | `test_filters.py` | Regresi baseline, metrik, arah, validasi, integritas output |
 
 `mdamf_pass()` default sekarang sama persis dengan baseline. Pemanggil yang ingin

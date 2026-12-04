@@ -1,4 +1,4 @@
-"""BRWM v2: bidirectional adaptive reconstruction and reliability-weighted median.
+"""BRWM: Bidirectional Adaptive Weighted Median.
 
 The adaptive window is triggered by ORIGINAL clean samples. This is an explicit
 BRWM component, separate from baseline MDAMF's available-sample window rule.

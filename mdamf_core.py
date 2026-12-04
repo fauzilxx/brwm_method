@@ -24,7 +24,26 @@ Fungsi `mdamf` menerima parameter `order` supaya bisa diuji bias arahnya:
 
 from __future__ import annotations
 
-import numpy 
+import numpy as np
+
+from filter_kernels import scan_kernel
+from image_utils import validate_image, validate_window
+
+
+def _scan(noisy, max_window=7, order=("row", "col"), original_window=False):
+    """Shared BRWM initialization; preserve available/original window rules."""
+    validate_image(noisy)
+    validate_window(max_window)
+    if len(order) != 2 or order[0] not in ("row", "row_rev") or order[1] not in ("col", "col_rev"):
+        raise ValueError("invalid scan order")
+    p = max_window // 2
+    xp = np.pad(noisy.astype(np.int32), p, mode="symmetric")
+    original = np.pad((noisy != 0) & (noisy != 255), p, mode="symmetric")
+    image, reliability = scan_kernel(xp, original, original.copy(), *noisy.shape, p,
+                                     order[0] == "row_rev", order[1] == "col_rev",
+                                     original_window)
+    return image.astype(np.uint8), reliability
+
 def add_salt_pepper(img: np.ndarray, density: float, seed: int | None = None) -> np.ndarray:
     """Tambahkan salt & pepper noise dengan densitas total `density` (0..1).
 
@@ -69,6 +88,10 @@ def mdamf(noisy: np.ndarray, max_window: int = 7, order=("row", "col")) -> np.nd
     out : 2-D uint8 array
         Citra hasil restorasi.
     """
+    validate_image(noisy)
+    validate_window(max_window)
+    if len(order) != 2 or order[0] not in ("row", "row_rev") or order[1] not in ("col", "col_rev"):
+        raise ValueError("invalid scan order")
     x = noisy.astype(np.int32)
 
     # --- Padding simetris (definisi 2.4) ---
@@ -97,7 +120,7 @@ def mdamf(noisy: np.ndarray, max_window: int = 7, order=("row", "col")) -> np.nd
                 c0, c1 = pj - k, pj + k + 1
                 win_b = b[r0:r1, c0:c1]
                 if win_b.any():
-                    mask =444 win_b.astype(bool)
+                    mask = win_b.astype(bool)
                     vals = xp[r0:r1, c0:c1][mask]
                     found = _median(vals)
                     break
@@ -145,7 +168,7 @@ def ssim(original: np.ndarray, restored: np.ndarray,
 
     Paper memakai C1=(k1*L)^2, C2=(k2*L)^2 dengan L=255.
     """
-    a = origin al.astype(np.float64)
+    a = original.astype(np.float64)
     b = restored.astype(np.float64)
     L = 255.0
     C1 = (k1 * L) ** 2

@@ -1,5 +1,6 @@
 """Common dataset and atomic artifact helpers for research scripts."""
 import csv
+from datetime import datetime, timezone
 import hashlib
 import importlib.metadata
 import json
@@ -77,6 +78,8 @@ def source_manifest():
 
 def write_metadata(path, args, config, images, source_hashes=None):
     metadata = {
+        "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "method_name": "BRWM — Bidirectional Adaptive Weighted Median",
         "python": sys.version, "platform": platform.platform(),
         "processor": platform.processor(), "argv": sys.argv,
         "dependencies": {name: importlib.metadata.version(name)
@@ -86,7 +89,7 @@ def write_metadata(path, args, config, images, source_hashes=None):
         "image_array_sha256": {name: hashlib.sha256(a.tobytes()).hexdigest()
                                for name, a in images.items()},
         "image_shapes": {name: list(a.shape) for name, a in images.items()},
-        "timing": "perf_counter; JIT warmed before measurements; both methods compiled",
+        "timing": "perf_counter; JIT warmed before measurements; MDAMF Python loop; BRWM compiled kernels; excludes metrics and I/O",
         "protocol": "paired identical noisy inputs; seed 0 reserved for historical tuning; "
                     "new noise seeds do not constitute an independent image dataset",
     }

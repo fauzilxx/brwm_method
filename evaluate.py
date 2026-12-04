@@ -1,14 +1,13 @@
 """Paired multi-seed BRWM vs reconstructed MDAMF, with optional ablations."""
 import argparse
 from collections import defaultdict
-from datetime import datetime, timezone
 import time
 
 import numpy as np
 
-from brwm_core import brwm, DEFAULTS, VERSION
-from experiment_utils import (ROOT, IMAGES, PAPER_PSNR, check_args, load_images,
-                              write_csv, write_metadata, atomic_text, source_manifest)
+from brwm_core import brwm, DEFAULTS
+from experiment_utils import (ROOT, IMAGES, check_args, load_images,
+                              write_csv, write_metadata, source_manifest)
 from image_utils import add_salt_pepper, psnr, ssim
 from mdamf_core import mdamf
 
@@ -30,16 +29,35 @@ def summarize(rows):
     return summary
 
 
+def comparison_rows(rows, image_names, densities):
+    """Compare MDAMF and BRWM quality, averaged across seeds."""
+    indexed = {(r['image'], r['density'], r['method']): r for r in summarize(rows)}
+    result = []
+    for image in image_names:
+        for density in densities:
+            baseline = indexed[image, density, 'mdamf']
+            proposed = indexed[image, density, 'brwm']
+            result.append(dict(
+                image=image, density=density,
+                mdamf_psnr=round(baseline['psnr_mean'], 4),
+                brwm_psnr=round(proposed['psnr_mean'], 4),
+                gain_vs_mdamf=round(proposed['gain_vs_mdamf_mean'], 4),
+                mdamf_ssim=round(baseline['ssim_mean'], 5),
+                brwm_ssim=round(proposed['ssim_mean'], 5),
+                ssim_gain=round(round(proposed['ssim_mean'], 5) - round(baseline['ssim_mean'], 5), 5)))
+    return result
+
+
 def main():
     source_hashes = source_manifest()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--densities', type=float, nargs='+', default=[.1, .3, .5, .7, .8, .9, .95])
+    parser.add_argument('--densities', type=float, nargs='+', default=[.1, .5, .8, .9, .95])
     seed_group = parser.add_mutually_exclusive_group()
     seed_group.add_argument('--seeds', type=int, nargs='+', default=list(range(100, 105)))
     seed_group.add_argument('--seed', type=int, help='compatibility: evaluate a single seed')
     parser.add_argument('--images', choices=list(IMAGES), nargs='+', default=list(IMAGES))
     parser.add_argument('--image-dir')
-    parser.add_argument('--output-dir', default=str(ROOT / 'results' / 'brwm_v2'))
+    parser.add_argument('--output-dir', default=str(ROOT / 'results'))
     parser.add_argument('--ablations', action='store_true')
     args = parser.parse_args()
     if args.seed is not None:
@@ -59,7 +77,7 @@ def main():
             'forward_refinement': lambda n: brwm(n, bidirectional=False),
             'brwm_no_reliability_weights': lambda n: brwm(n, weight_power=0),
         })
-    # Compile before timing. The same accelerated scan kernel serves both methods.
+    # Warm compiled BRWM kernels before timing; MDAMF retains its Python loop.
     warm = add_salt_pepper(np.full((16, 16), 100, np.uint8), .9, seed=42)
     for method in methods.values():
         method(warm)
@@ -84,60 +102,20 @@ def main():
                 for method_name in methods:
                     p, s, elapsed = measured[method_name]
                     gain = 0.0 if p == baseline_p else p - baseline_p
-                    reference = PAPER_PSNR.get((name, density))
                     rows.append(dict(image=name, density=density, seed=seed,
                                      method=method_name, psnr=p, ssim=s,
                                      gain_vs_mdamf=gain, ssim_gain=s-baseline_s,
-                                     seconds=elapsed, paper_psnr=reference or '',
-                                     gain_vs_paper=p-reference if reference is not None else '',
-                                     brwm_version=VERSION))
+                                     seconds=elapsed))
                 bp = measured['brwm'][0]
                 display_gain = 0.0 if bp == baseline_p else bp - baseline_p
                 print(f'{name:10} d={density:.2f} seed={seed} MDAMF={baseline_p:.3f} '
                       f'BRWM={bp:.3f} gain={display_gain:+.3f} dB', flush=True)
-    summary = summarize(rows)
     if source_manifest() != source_hashes:
         raise RuntimeError('Source files changed during evaluation; outputs not replaced. Rerun on stable sources.')
-    # Only replace previous files after every requested image/method succeeds.
-    write_csv(output / 'details.csv', rows)
-    write_csv(output / 'summary.csv', summary)
+    comparison = comparison_rows(rows, args.images, args.densities)
+    write_csv(output / 'brwm_vs_mdamf.csv', comparison)
     write_metadata(output / 'metadata.json', args, DEFAULTS, images, source_hashes)
-    report = ['# Evaluasi BRWM v2', '',
-              f'Dijalankan: {datetime.now(timezone.utc).isoformat()}', '',
-              f'Seed: {args.seeds}. Parameter tetap: `{DEFAULTS}`.', '',
-              'Baseline adalah rekonstruksi MDAMF, bukan kode resmi penulis. '
-              'Gambar standar ini pernah dipakai dalam pengembangan; seed baru '
-              'menguji realisasi noise baru, bukan generalisasi ke dataset baru.', '',
-              'SSIM: Gaussian 11x11, sigma=1.5, population covariance, rata-rata '
-              'seluruh piksel dengan padding reflect. Waktu tidak termasuk JIT atau metrik.', '',
-              '| Gambar | Noise | Gain PSNR mean +/- SD (dB) | Gain SSIM | Menang/N |',
-              '|---|---:|---:|---:|---:|']
-    for row in summary:
-        if row['method'] == 'brwm':
-            report.append(f"| {row['image']} | {row['density']:.0%} | "
-                          f"{row['gain_vs_mdamf_mean']:+.3f} +/- {row['gain_vs_mdamf_std']:.3f} | "
-                          f"{row['ssim_gain_mean']:+.4f} | {row['wins']}/{row['n']} |")
-    selected = [r for r in rows if r['method'] == 'brwm']
-    high = [r['gain_vs_mdamf'] for r in selected if r['density'] >= .8]
-    report += ['', f"Rata-rata gain seluruh kasus: {np.mean([r['gain_vs_mdamf'] for r in selected]):+.3f} dB.",
-               f"Kasus negatif: {sum(r['gain_vs_mdamf'] < 0 for r in selected)}/{len(selected)}."]
-    if high:
-        report.append(f'Rata-rata gain noise >=80%: {np.mean(high):+.3f} dB.')
-    if args.ablations:
-        report += ['', '## Ablasi', '',
-                   '| Metode | Mean gain seluruh kasus (dB) | Mean gain noise >=80% (dB) |',
-                   '|---|---:|---:|']
-        for method in methods:
-            subset = [r for r in rows if r['method'] == method]
-            all_gain = np.mean([r['gain_vs_mdamf'] for r in subset])
-            high_gain = [r['gain_vs_mdamf'] for r in subset if r['density'] >= .8]
-            high_label = f'{np.mean(high_gain):+.3f}' if high_gain else '-'
-            report.append(f'| {method} | {all_gain:+.3f} | {high_label} |')
-    report += ['', 'SD dihitung antar-seed dalam setiap pasangan gambar/densitas. '
-               'Rata-rata seluruh kasus bersifat deskriptif; bukan uji signifikansi '
-               'atas populasi gambar. Ablasi lengkap tersedia di summary.csv bila diminta.', '']
-    atomic_text(output / 'report.md', '\n'.join(report))
-    print(f'Artifacts: {output}', flush=True)
+    print(f"Saved: {output / 'brwm_vs_mdamf.csv'}", flush=True)
 
 
 if __name__ == '__main__':

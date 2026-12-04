@@ -1,4 +1,4 @@
-# BRWM: Bidirectional Reliability-Weighted Median
+# BRWM: Bidirectional Adaptive Weighted Median
 
 Implementasi BRWM untuk mengurangi derau salt-and-pepper pada citra grayscale
 8-bit. BRWM menggabungkan rekonstruksi adaptif dari dua arah dengan refinement
@@ -6,7 +6,7 @@ weighted median yang memakai reliabilitas lokal.
 
 ## Hasil yang tersedia
 
-Evaluasi BRWM v2 membandingkan empat citra (Lena, Cameraman, Peppers, Baboon),
+Evaluasi BRWM membandingkan empat citra (Lena, Cameraman, Peppers, Baboon),
 tujuh tingkat derau (10–95%), dan lima seed (100–104). Pada 140 pasangan
 gambar/derau/seed, BRWM menghasilkan PSNR lebih tinggi dalam 139 kasus dan SSIM
 lebih tinggi dalam 140 kasus. Rata-rata gain PSNR adalah **+2,63 dB**; pada
@@ -20,10 +20,19 @@ signifikansi atas populasi gambar.
 | Peppers | 18,65 dB | 25,31 dB | +6,66 dB |
 | Baboon | 18,54 dB | 19,48 dB | +0,95 dB |
 
-Satu kasus mengalami penurunan PSNR: Peppers pada 10% derau dan seed 103
-(sekitar −0,03 dB). Hasil lengkap per seed ada di `results/brwm_v2/details.csv`,
-ringkasan di `results/brwm_v2/report.md`, dan konfigurasi serta hash sumber di
-`results/brwm_v2/metadata.json`.
+Tabel hasil terbaru: `results/brwm_vs_mdamf.csv`, dengan delapan kolom
+perbandingan dan penamaan metode MDAMF/BRWM. Tabel memuat empat
+citra pada noise 10%, 50%, 80%, 90%, dan 95% (20 baris). Setiap nilai adalah
+rata-rata dari seed 100–104; bukan hasil seed 0 lama.
+Kolom `ssim_gain` menggantikan waktu proses dan dihitung sebagai
+`brwm_ssim - mdamf_ssim` dari nilai yang ditampilkan.
+PSNR dibulatkan 4 desimal, SSIM dan selisihnya 5 desimal.
+Konfigurasi dan hash perhitungan disimpan di `results/metadata.json`.
+
+Foto hasil tiap citra dan panel comparison tersedia di
+`results/brwm/visuals/` untuk noise 10%, 50%, 80%, 90%, dan 95%, seed 100.
+Citra sumber berada di `images/`. Buat ulang gambar dengan
+`python generate_visuals.py`.
 
 ## Metode
 
@@ -81,7 +90,6 @@ Perintah pendukung:
 ```powershell
 python run_all.py --densities 0.1 0.5 0.9 --seeds 3
 python benchmark.py --repeats 5
-python generate_visuals.py
 python -m unittest -v test_filters
 ```
 
@@ -98,13 +106,9 @@ pencarian pengembangan pada citra sintetis dan tidak mengubah parameter default.
 - `evaluate.py`: evaluasi berpasangan dan ablasi.
 - `run_all.py`: reproduksi baseline dan bias arah scan.
 - `benchmark.py`: pengukuran waktu setelah pemanasan JIT.
-- `generate_visuals.py`: panel restorasi dan peta reliabilitas.
 - `test_filters.py`: pemeriksaan regresi serta perilaku metode.
-- `results/brwm_v2/`: hasil dan visual BRWM v2.
-- `results/reproduction_v2/`: hasil reproduksi MDAMF terbaru.
-
-`results/HASIL.md` menyimpan hasil BRWM v1 sebagai arsip dan tidak mencerminkan
-hasil v2.
+- `results/brwm_vs_mdamf.csv`: tabel perbandingan MDAMF/BRWM.
+- `results/metadata.json`: konfigurasi dan bukti asal hasil perhitungan.
 
 ## Batas hasil
 

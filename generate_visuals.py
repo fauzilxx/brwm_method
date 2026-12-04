@@ -19,7 +19,7 @@ IMAGES = {
     "Baboon": "baboon.png",
 }
 
-DENSITIES = [0.90, 0.50]  # Densitas utama untuk presentasi visual ke dosen
+DENSITIES = [0.10, 0.50, 0.80, 0.90, 0.95]  # Sama dengan tabel perbandingan
 SEED = 100
 
 
@@ -55,7 +55,7 @@ def create_side_by_side(orig: np.ndarray, noisy: np.ndarray,
 
 
 def main():
-    out_dir = str(ROOT / "results" / "brwm_v2" / "visuals")
+    out_dir = str(ROOT / "results" / "brwm" / "visuals")
     os.makedirs(out_dir, exist_ok=True)
 
     print("Memulai pembuatan visualisasi perbandingan untuk dosen...")
