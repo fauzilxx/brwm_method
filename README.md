@@ -1,120 +1,106 @@
-# BRWM: Bidirectional Adaptive Weighted Median
+# Restorasi Salt-and-Pepper Noise dengan BRWM
 
-Implementasi BRWM untuk mengurangi derau salt-and-pepper pada citra grayscale
-8-bit. BRWM menggabungkan rekonstruksi adaptif dari dua arah dengan refinement
-weighted median yang memakai reliabilitas lokal.
+Implementasi penelitian **Penyempurnaan Filter Median Terapan Termodifikasi melalui Pembobotan Keandalan dan Pemindaian Dua Arah untuk Salt-and-Pepper Noise Intensitas Tinggi**.
 
-## Hasil yang tersedia
-
-Evaluasi BRWM membandingkan empat citra (Lena, Cameraman, Peppers, Baboon),
-tujuh tingkat derau (10–95%), dan lima seed (100–104). Pada 140 pasangan
-gambar/derau/seed, BRWM menghasilkan PSNR lebih tinggi dalam 139 kasus dan SSIM
-lebih tinggi dalam 140 kasus. Rata-rata gain PSNR adalah **+2,63 dB**; pada
-derau 80–95%, **+4,72 dB**. Nilai rata-rata ini bersifat deskriptif, bukan uji
-signifikansi atas populasi gambar.
-
-| Citra | MDAMF PSNR, derau 90% | BRWM PSNR, derau 90% | Gain |
-|---|---:|---:|---:|
-| Lena | 20,23 dB | 26,24 dB | +6,00 dB |
-| Cameraman | 19,02 dB | 25,05 dB | +6,03 dB |
-| Peppers | 18,65 dB | 25,31 dB | +6,66 dB |
-| Baboon | 18,54 dB | 19,48 dB | +0,95 dB |
-
-Tabel hasil terbaru: `results/brwm_vs_mdamf.csv`, dengan delapan kolom
-perbandingan dan penamaan metode MDAMF/BRWM. Tabel memuat empat
-citra pada noise 10%, 50%, 80%, 90%, dan 95% (20 baris). Setiap nilai adalah
-rata-rata dari seed 100–104; bukan hasil seed 0 lama.
-Kolom `ssim_gain` menggantikan waktu proses dan dihitung sebagai
-`brwm_ssim - mdamf_ssim` dari nilai yang ditampilkan.
-PSNR dibulatkan 4 desimal, SSIM dan selisihnya 5 desimal.
-Konfigurasi dan hash perhitungan disimpan di `results/metadata.json`.
-
-Foto hasil tiap citra dan panel comparison tersedia di
-`results/brwm/visuals/` untuk noise 10%, 50%, 80%, 90%, dan 95%, seed 100.
-Citra sumber berada di `images/`. Buat ulang gambar dengan
-`python generate_visuals.py`.
+Proyek ini membandingkan **Bidirectional Reliability-Weighted Median (BRWM)** dengan rekonstruksi **MDAMF** berdasarkan uraian Aslam et al. (2023). Pengujian menggunakan citra grayscale 8-bit Lena, Cameraman, Peppers, dan Baboon berukuran 512 × 512 piksel, dengan metrik PSNR dan SSIM.
 
 ## Metode
 
-1. Inisialisasi BRWM memilih median pada window yang tumbuh hingga menemukan
-   piksel asli yang bersih.
-2. Inisialisasi dijalankan dari kiri atas dan kanan bawah. Hasil kedua arah
-   digabung dengan reliabilitas awal.
-3. Piksel yang kurang andal diperbaiki memakai weighted median lokal dengan
-   bobot reliabilitas dan jarak spasial. Sweep berjalan selang-seling backward
-   dan forward secara in-place.
-4. Piksel asli yang tidak terdeteksi sebagai impuls tetap dipertahankan.
+BRWM melakukan restorasi melalui langkah berikut:
 
-Parameter default: `tau=0.5`, `sigma=1.5`, `delta=2`, `max_window=7`,
-`max_iter=3`, `weight_power=1.0`. `max_iter` menghitung sweep satu arah.
-Implementasi baseline MDAMF di projek ini direkonstruksi dari uraian paper,
-bukan kode resmi penulis. Detailnya serta ablasi metode dijelaskan di
-[`PETA_FILE.md`](PETA_FILE.md).
+1. Mendeteksi piksel bernilai 0 atau 255 sebagai derau impulsif; piksel lainnya dipertahankan.
+2. Menjalankan inisialisasi maju dari kiri atas ke kanan bawah. Window tumbuh dari 3 × 3 hingga 7 × 7 sampai ditemukan piksel asli yang terdeteksi bersih. Median dihitung dari sampel yang tersedia, termasuk hasil rekonstruksi sebelumnya.
+3. Menghitung skor keandalan sebagai proporsi piksel asli yang terdeteksi bersih dalam window terpilih.
+4. Memperbaiki piksel dengan keandalan rendah melalui pemindaian mundur dan weighted median pada window 3 × 3. Tetangga dibaca dari snapshot citra dan keandalan pada awal setiap iterasi.
+5. Memperbarui nilai hanya jika perubahannya melebihi ambang pengaman. Refinement berhenti setelah maksimal tiga iterasi atau ketika jumlah piksel yang berubah kurang dari 0,1% jumlah piksel citra.
 
-## Instalasi
+Bobot tetangga menggabungkan keandalan dan jarak spasial Gaussian:
 
-Disarankan Python 3.12. Buat virtual environment dan pasang dependensi yang
-versinya dikunci untuk evaluasi:
+```text
+w_k = clip(r_k, 0.05, 1.0)^weight_power × exp(-d_k² / (2 × sigma²))
+```
+
+Evaluasi dan pembuatan visualisasi menggunakan `tau=0.5`, `sigma=1.5`, `delta=2`, `max_window=7`, `max_iter=3`, dan `weight_power=1.0`. Pemanggilan langsung `brwm()` memiliki nilai bawaan `sigma=1.2`; gunakan `sigma=1.5` untuk mengikuti konfigurasi evaluasi.
+
+## Menyiapkan lingkungan
+
+Gunakan Python 3.10 atau lebih baru dengan NumPy dan Pillow. Jalankan dari direktori utama proyek:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe -m pip install numpy Pillow
 ```
 
-Numba mengompilasi kernel saat pertama kali digunakan, sehingga pemanggilan
-pertama dapat memerlukan waktu lebih lama.
+Implementasi menggunakan loop Python per piksel. Waktu eksekusi bergantung pada citra, densitas derau, dan perangkat yang digunakan.
 
-## Menjalankan
+## Menjalankan eksperimen
 
-Jalankan evaluasi default dengan lima seed:
+### Perbandingan BRWM dan MDAMF
+
+Untuk mengikuti lima densitas pada CSV yang disertakan:
 
 ```powershell
-python evaluate.py
+.\.venv\Scripts\python.exe evaluate.py --densities 0.1 0.5 0.8 0.9 0.95 --seed 0
 ```
 
-Sertakan ablasi untuk mengukur kontribusi inisialisasi dua arah dan reliabilitas:
+Tanpa argumen, `evaluate.py` menguji densitas 10%, 30%, 50%, 70%, 80%, 85%, 90%, dan 95%, dengan seed 0. Kedua metode menerima citra berderau yang sama. Skrip menulis ulang `results/brwm_vs_mdamf.csv` untuk satu seed yang dipilih; skrip tidak menghitung rata-rata beberapa seed secara otomatis.
+
+### Reproduksi MDAMF dan pengujian bias arah
 
 ```powershell
-python evaluate.py --ablations
+.\.venv\Scripts\python.exe run_all.py --densities 0.1 0.5 0.9 --seeds 3
 ```
 
-Pilih densitas, seed, atau citra tertentu:
+`--seeds 3` berarti tiga realisasi derau dengan seed 0, 1, dan 2. Skrip membandingkan pemindaian maju dan mundur, lalu menulis `results/reproduction.csv`, `results/order_bias.csv`, dan `results/summary.md`. Kolom `abs_diff` dihitung sebagai nilai absolut selisih rata-rata PSNR kedua arah.
+
+### Visualisasi
 
 ```powershell
-python evaluate.py --densities 0.8 0.9 0.95 --seeds 100 101 102 103 104
-python evaluate.py --images Lena Peppers --seed 100
+.\.venv\Scripts\python.exe generate_visuals.py
 ```
 
-Perintah pendukung:
+Skrip menggunakan seed 0 pada densitas 50% dan 90%. Hasil disimpan di `results/visuals/`, berupa citra individual dan panel berisi citra asli, citra berderau, hasil MDAMF, hasil BRWM, serta peta keandalan. Peta keandalan yang ditampilkan berasal dari tahap inisialisasi maju.
 
-```powershell
-python run_all.py --densities 0.1 0.5 0.9 --seeds 3
-python -m unittest -v test_filters
-```
+Pencarian parameter tersedia melalui `tune.py`, yang menguji beberapa konfigurasi pada Lena dengan seed 0.
 
-`tune.py` hanya menjalankan
-pencarian pengembangan pada citra sintetis dan tidak mengubah parameter default.
+## Hasil yang disertakan
 
-## Struktur penting
+[Tabel perbandingan](results/brwm_vs_mdamf.csv) memuat 20 kombinasi citra dan densitas, menggunakan seed 0 pada noise 10%, 50%, 80%, 90%, dan 95%. Nilai berikut berasal dari tabel tersebut, bukan rata-rata beberapa seed.
 
-- `brwm_core.py`: algoritma BRWM dan parameter default.
-- `mdamf_core.py`: baseline MDAMF rekonstruksi.
-- `filter_kernels.py`: kernel scan sekuensial Numba.
-- `image_utils.py`: noise, validasi, PSNR, dan SSIM.
-- `evaluate.py`: evaluasi berpasangan dan ablasi.
-- `run_all.py`: reproduksi baseline dan bias arah scan.
-- `test_filters.py`: pemeriksaan regresi serta perilaku metode.
-- `results/brwm_vs_mdamf.csv`: tabel perbandingan MDAMF/BRWM.
-- `results/metadata.json`: konfigurasi dan bukti asal hasil perhitungan.
+| Citra pada noise 90% | PSNR MDAMF (dB) | PSNR BRWM (dB) | Gain (dB) | SSIM MDAMF | SSIM BRWM |
+|---|---:|---:|---:|---:|---:|
+| Lena | 20.2293 | 25.4811 | +5.2519 | 0.62662 | 0.75164 |
+| Cameraman | 18.9257 | 24.3334 | +5.4077 | 0.69907 | 0.81728 |
+| Peppers | 18.5494 | 24.5515 | +6.0021 | 0.57214 | 0.71549 |
+| Baboon | 18.4501 | 19.2837 | +0.8336 | 0.35476 | 0.43745 |
 
-## Batas hasil
+Rata-rata gain PSNR pada 20 kombinasi adalah **+2.446 dB**. Pada densitas 80%, 90%, dan 95%, rata-ratanya **+3.785 dB**. BRWM memperoleh PSNR lebih tinggi pada 19 dari 20 kombinasi; pada Peppers dengan noise 10%, gain adalah **−0.0566 dB**.
 
-Empat citra standar ini pernah dipakai dalam pengembangan sebelumnya. Seed baru
-menguji pola derau yang berbeda, tetapi tidak menguji generalisasi ke kumpulan
-citra baru. Uji generalisasi memerlukan gambar yang tidak digunakan saat
-pengembangan.
+CSV juga menyimpan SSIM, waktu pemrosesan BRWM dalam detik, serta angka PSNR publikasi acuan bila tersedia. `gain_vs_mdamf` membandingkan BRWM dengan baseline yang dijalankan pada masukan identik; `gain_vs_paper` membandingkan BRWM dengan angka publikasi. Kedua perbandingan tersebut memiliki kondisi pembanding yang berbeda.
 
-Deteksi derau menganggap piksel bernilai 0 atau 255 sebagai impuls. Karena itu,
-detail hitam atau putih asli juga dapat dianggap derau. Pada derau 100%, tidak
-tersedia sampel bersih yang dapat menjamin pemulihan citra. Hasil paper ditampilkan
-sebagai konteks; detail data, noise, dan implementasi mungkin berbeda.
+## Struktur proyek
+
+| Lokasi | Isi |
+|---|---|
+| `brwm_core.py` | Inisialisasi, keandalan, refinement BRWM, noise, dan metrik |
+| `mdamf_core.py` | Rekonstruksi baseline MDAMF dan pilihan arah pemindaian |
+| `evaluate.py` | Evaluasi PSNR, SSIM, gain, dan waktu BRWM |
+| `run_all.py` | Reproduksi baseline serta pengujian bias arah |
+| `generate_visuals.py` | Pembuatan gambar perbandingan |
+| `tune.py` | Pencarian parameter pada subset eksperimen |
+| `images/` | Empat citra sumber |
+| `results/` | CSV, laporan eksperimen, dan gambar |
+| `PETA_FILE.md` | Penjelasan susunan dan hubungan kode |
+| `CATATAN_REPRODUKSI.md` | Catatan rekonstruksi baseline |
+
+## Batas interpretasi
+
+Baseline MDAMF merupakan rekonstruksi dari teks publikasi. Kondisi data, pembangkitan derau, dan detail implementasi belum dipastikan identik dengan eksperimen penulis acuan, sehingga angka publikasi digunakan sebagai konteks.
+
+Empat citra dan satu seed pada tabel belum cukup untuk menyimpulkan generalisasi ke seluruh jenis citra. Parameter juga pernah diuji pada Lena. Pengujian tambahan memerlukan citra terpisah dan beberapa realisasi derau.
+
+Deteksi 0/255 dapat menganggap piksel hitam atau putih asli sebagai derau. Refinement median dapat menghaluskan tekstur rapat, dan hasil BRWM tidak selalu lebih baik pada setiap kondisi.
+
+## Referensi
+
+N. Aslam, M. K. Ehsan, Z. U. Rehman, M. Hanif, dan G. Mustafa. “A modified form of different applied median filter for removal of salt & pepper noise.” *Multimedia Tools and Applications*, 82, 7479–7490, 2023. DOI: `10.1007/s11042-022-13289-x`.

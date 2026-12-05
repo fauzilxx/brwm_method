@@ -6,11 +6,10 @@ from __future__ import annotations
 
 import os
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
-from brwm_core import add_salt_pepper, brwm, psnr, ssim
+from brwm_core import add_salt_pepper, brwm, psnr, ssim, mdamf_pass
 from mdamf_core import mdamf
-from experiment_utils import ROOT
 
 IMAGES = {
     "Lena": "lena_gray_512.tif",
@@ -19,8 +18,8 @@ IMAGES = {
     "Baboon": "baboon.png",
 }
 
-DENSITIES = [0.10, 0.50, 0.80, 0.90, 0.95]  # Sama dengan tabel perbandingan
-SEED = 100
+DENSITIES = [0.90, 0.50]  # Densitas utama untuk presentasi visual ke dosen
+SEED = 0
 
 
 def create_side_by_side(orig: np.ndarray, noisy: np.ndarray,
@@ -55,13 +54,13 @@ def create_side_by_side(orig: np.ndarray, noisy: np.ndarray,
 
 
 def main():
-    out_dir = str(ROOT / "results" / "brwm" / "visuals")
+    out_dir = os.path.join("results", "visuals")
     os.makedirs(out_dir, exist_ok=True)
 
     print("Memulai pembuatan visualisasi perbandingan untuk dosen...")
 
     for name, fn in IMAGES.items():
-        img_path = str(ROOT / "images" / fn)
+        img_path = os.path.join("images", fn)
         if not os.path.exists(img_path):
             continue
 
@@ -79,8 +78,9 @@ def main():
             pm, sm = psnr(clean, base), ssim(clean, base)
 
             # 3. BRWM + Reliability Map
-            # Reliability map from the same completed BRWM run.
-            out, rel = brwm(noisy, return_reliability=True)
+            # Pass forward untuk ambil reliability map
+            _, rel = mdamf_pass(noisy, reverse=False)
+            out = brwm(noisy, tau=0.5, sigma=1.5, delta=2)
             pb, sb = psnr(clean, out), ssim(clean, out)
 
             # Simpan citra individual
@@ -104,9 +104,9 @@ def main():
 
             gain = pb - pm
             print(f"    Selesai: MDAMF={pm:.2f} dB, BRWM={pb:.2f} dB (Gain: {gain:+.2f} dB)")
-            print(f"    Tersimpan di: {os.path.join(out_dir, grid_filename)}")
+            print(f"    Tersimpan di: results/visuals/{grid_filename}")
 
-    print(f"\nSemua visualisasi berhasil dibuat di {out_dir}!")
+    print("\nSemua visualisasi berhasil dibuat di folder results/visuals/!")
 
 
 if __name__ == "__main__":

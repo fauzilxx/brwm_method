@@ -1,11 +1,5 @@
 # Catatan Reproduksi MDAMF — status dan temuan
 
-> Catatan historis (9 November 2026). Angka dan perintah di bawah mencatat
-> eksperimen lama. Panduan terbaru ada di `PETA_FILE.md`; hasil perhitungan
-> terbaru disimpan di `results/brwm_vs_mdamf.csv` dengan metadata di
-> `results/metadata.json`.
-
-
 Tanggal: 9 November 2026
 Paper acuan: Aslam et al., *A modified form of different applied median filter for removal
 of salt & pepper noise*, Multimedia Tools and Applications 82:7479–7490 (2023).
