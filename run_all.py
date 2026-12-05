@@ -34,14 +34,6 @@ IMAGES = {
     "Baboon": "baboon.png",
 }
 
-# Tabel 1 paper (PSNR) untuk validasi
-PAPER_PSNR = {
-    ("Lena", 0.10): 43.11, ("Lena", 0.50): 33.26, ("Lena", 0.90): 26.03,
-    ("Cameraman", 0.10): 38.49, ("Cameraman", 0.50): 28.39, ("Cameraman", 0.90): 22.23,
-    ("Peppers", 0.10): 42.72, ("Peppers", 0.50): 32.89, ("Peppers", 0.90): 25.67,
-    ("Baboon", 0.10): 31.99, ("Baboon", 0.50): 23.88, ("Baboon", 0.90): 18.97,
-}
-
 ORDERS = {
     "forward": ("row", "col"),
     "backward": ("row_rev", "col_rev"),
@@ -88,7 +80,6 @@ def main() -> None:
                         "psnr": round(psnr(clean, out), 4),
                         "ssim": round(ssim(clean, out), 5),
                         "seconds": round(dt, 3),
-                        "paper_psnr": PAPER_PSNR.get((name, round(d, 2)), ""),
                     })
                     r = rows[-1]
                     print(f"{name:<11}{d:>6.2f} s{seed} {oname:<9}"
@@ -122,7 +113,6 @@ def main() -> None:
                 "psnr_forward": round(mf, 4),
                 "psnr_backward": round(mb, 4),
                 "abs_diff": round(abs(mf - mb), 4),
-                "paper_psnr": PAPER_PSNR.get((img, d), ""),
             })
 
     bias_csv = os.path.join(OUT_DIR, "order_bias.csv")
@@ -137,12 +127,11 @@ def main() -> None:
     with open(md, "w", encoding="utf-8") as f:
         f.write("# Ringkasan Reproduksi MDAMF\n\n")
         f.write("## Bias arah scan (forward vs backward)\n\n")
-        f.write("| Image | Density | PSNR fwd | PSNR bwd | \\|diff\\| | Paper |\n")
-        f.write("|---|---|---|---|---|---|\n")
+        f.write("| Image | Density | PSNR fwd | PSNR bwd | \\|diff\\| |\n")
+        f.write("|---|---|---|---|---|\n")
         for r in bias_rows:
             f.write(f"| {r['image']} | {r['density']} | {r['psnr_forward']:.3f} | "
-                    f"{r['psnr_backward']:.3f} | {r['abs_diff']:.3f} | "
-                    f"{r['paper_psnr'] or '-'} |\n")
+                    f"{r['psnr_backward']:.3f} | {r['abs_diff']:.3f} |\n")
         f.write(f"\nRata-rata |diff| = **{np.mean(diffs):.3f} dB**, "
                 f"maksimum = **{np.max(diffs):.3f} dB**\n")
     print(f"[ditulis] {md}")

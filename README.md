@@ -76,7 +76,7 @@ Pencarian parameter tersedia melalui `tune.py`, yang menguji beberapa konfiguras
 
 Rata-rata gain PSNR pada 20 kombinasi adalah **+2.446 dB**. Pada densitas 80%, 90%, dan 95%, rata-ratanya **+3.785 dB**. BRWM memperoleh PSNR lebih tinggi pada 19 dari 20 kombinasi; pada Peppers dengan noise 10%, gain adalah **−0.0566 dB**.
 
-CSV juga menyimpan SSIM, waktu pemrosesan BRWM dalam detik, serta angka PSNR publikasi acuan bila tersedia. `gain_vs_mdamf` membandingkan BRWM dengan baseline yang dijalankan pada masukan identik; `gain_vs_paper` membandingkan BRWM dengan angka publikasi. Kedua perbandingan tersebut memiliki kondisi pembanding yang berbeda.
+CSV menyimpan identitas citra, densitas derau, PSNR dan SSIM kedua metode, gain PSNR terhadap MDAMF, serta waktu pemrosesan BRWM dalam detik. `gain_vs_mdamf` membandingkan BRWM dengan baseline yang dijalankan pada masukan identik.
 
 ## Struktur proyek
 
